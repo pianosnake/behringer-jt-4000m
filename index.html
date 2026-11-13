@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>JT-4000M Programs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <!-- Gary909's editor fonts. Optional: system fonts are used when offline. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=VT323&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"><span class="model">JT-4000M</span><span class="sub">MICRO</span></div>
+      <div class="side-buttons">
+        <label id="btn-open" class="btn" title="Open a .syx file (bulk or single program dump)">Open .syx<input id="file" type="file" accept=".syx,application/octet-stream"></label>
+      </div>
+    </div>
+    <div class="status-line"><span id="conn-status" class="status off">Not connected</span> <span id="status-text"></span></div>
+    <div class="caption">PROGRAMS</div>
+    <div class="list" id="list" tabindex="0"></div>
+  </aside>
+
+  <main class="details" id="details"></main>
+
+  <script src="jt4000m.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
