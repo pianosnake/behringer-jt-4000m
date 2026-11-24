@@ -9,7 +9,7 @@
 // SETTINGS > SYSEX RECEIVE shows LISTENING ("SUCCESS"), but not a bulk dump. The single dump carries no program number.
 //
 // Byte offsets: from the independent analysis in github.com/joyfulblindsage-cloud/JT-4000m-GUI (parameter_map.csv),
-// checked against our own dumps. Value names: OSC/LFO waves as in Gary909's editor and the Quick Start Guide.
+// checked against our own dumps. Value names: OSC/LFO waves as in the Quick Start Guide.
 (function (global) {
   'use strict';
 
@@ -28,14 +28,14 @@
   const PORTA_MODES = ['Portamento', 'Glissando'];
 
   // Live edits go out as MIDI CC (the synth has no SysEx parameter change). value(k) = the CC value for list entry k.
-  // Wave ranges from Gary909's editor (OSC1 8 x 18 wide, OSC2 6 x 21 wide, LFO 0-63 / 64-126 / 127). Ring mod is not
+  // Wave ranges (OSC1 8 x 18 wide, OSC2 6 x 21 wide, LFO 0-63 / 64-126 / 127). Ring mod is not
   // verified on the synth yet. The synth drops CCs sent less than ~100 ms apart.
   const CC = {
     osc1Wave: { cc: 24, value: (k) => (k >= 7 ? 127 : k * 18 + 9) },
     osc2Wave: { cc: 25, value: (k) => (k >= 5 ? 116 : k * 21 + 10) },
     lfo1Wave: { cc: 54, value: (k) => [32, 95, 127][k] },
     lfo2Wave: { cc: 55, value: (k) => [32, 95, 127][k] },
-    lfo1Dest: { cc: 56, value: (k) => (k ? 96 : 32) }, // 0-63 VCF, 64-127 OSC (Gary909's ranges)
+    lfo1Dest: { cc: 56, value: (k) => (k ? 96 : 32) }, // 0-63 VCF, 64-127 OSC
     ringOn: { cc: 96, value: (k) => (k ? 127 : 0) },   // 0-64 off, 65-127 on
   };
 

@@ -1,4 +1,4 @@
-/* Colours from Gary909's JT-4000M editor; layout and section tabs from the rk100s-simple page.
+/* Layout and section tabs from the rk100s-simple page.
    iPad (AUv3 WebKit) is older than desktop WebKit: no container units/queries, no `inset`; use % and @media. */
 :root {
   --bg: #36436A;
@@ -14,59 +14,78 @@
   --sel: #b7c0d3;
   --lcd: #0e1016;
   --lcd-text: #ffd08a;
+  --audio: #3d9bff;
+  --mod: #ff4b4b;
   --title-font: "Orbitron", "Arial Black", Helvetica, sans-serif;
   --lcd-font: "VT323", "Menlo", "Consolas", monospace;
   --ui-font: Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+/* No iPadOS drag-and-drop: a long press then a move (a slow slider drag) lifted a preview of what was under the finger. */
+* { -webkit-user-drag: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+/* No zooming on the iPad: pan-x pan-y leaves out pinch zoom and double-tap zoom (app.js also blocks Safari's pinch gesture). */
+/* The page itself never scrolls: only the program list and the details panel do, inside it. Browsers such as the iOS
+   Web MIDI Browser app show their toolbars when the page scrolls (a finger moving a slider nudged it), and an inner
+   scroll doesn't count. */
+html, body { height: 100%; overflow: hidden; }
+html { touch-action: pan-x pan-y; }
 body {
   /* No text selection or iOS long-press callout: dragging a finger over a heading shouldn't select it. */
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  margin: 0; display: flex; font-family: var(--ui-font); font-size: 13px;
+  margin: 0; display: flex; font-family: var(--ui-font); font-size: 15px;
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; /* iOS: keeps the page itself from scrolling or bouncing */
   background: var(--bg); color: var(--text);
 }
 
 /* ---------- left column ---------- */
 .side {
-  width: 300px; flex: none; height: 100vh; display: flex; flex-direction: column; gap: 4px;
+  width: 266px; flex: none; height: 100%; display: flex; flex-direction: column; gap: 4px;
   background: var(--side); padding: 10px 8px 8px; border-right: 4px solid var(--side-dark);
   box-shadow: inset 0 0 25px 6px rgba(0, 0, 0, .35);
 }
 .brand { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
 .logo { display: flex; flex-direction: column; line-height: 1; }
-.logo .model { font: 700 28px/1 var(--title-font); color: var(--text); letter-spacing: 1px; }
-.logo .sub { font: 700 15px/1.2 var(--title-font); color: var(--orange); letter-spacing: 4px; }
-.side-buttons { margin-left: auto; display: flex; flex-direction: column; gap: 4px; }
+.logo .model { font: 700 30px/1 var(--title-font); color: var(--text); letter-spacing: 1px; }
+.logo .sub { font: 700 17px/1.2 var(--title-font); color: var(--orange); letter-spacing: 4px; }
 .btn {
   -webkit-appearance: none; appearance: none; display: inline-block; cursor: pointer; position: relative; overflow: hidden;
-  padding: 3px 10px; border: 1px solid #111; border-radius: 3px; font: 12px var(--ui-font);
+  padding: 3px 10px; border: 1px solid #111; border-radius: 3px; font: 14px var(--ui-font);
   color: #fff; -webkit-text-fill-color: #fff; background: linear-gradient(#5a6070, #333945);
 }
 .btn:hover { background: linear-gradient(#6a7080, #3d4352); }
 /* The file input covers the button invisibly (a styled <label> is the only way to theme it on iOS). */
 .btn input[type=file] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
-.status-line { font-size: 11px; min-height: 18px; display: flex; gap: 6px; align-items: center; color: var(--text-dim); }
+.port { display: flex; align-items: center; gap: 6px; font: 700 12px var(--ui-font); color: var(--text-dim); letter-spacing: .5px; }
+.port select {
+  -webkit-appearance: none; appearance: none; border-radius: 0; margin: 0; cursor: pointer; flex: 1; min-width: 0;
+  background: var(--lcd) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23ff8e0c'/%3E%3C/svg%3E") no-repeat right 7px center;
+  color: var(--lcd-text); -webkit-text-fill-color: var(--lcd-text); border: 1px solid var(--border);
+  font: 18px/22px var(--lcd-font); padding: 1px 22px 1px 6px;
+}
+.status-line { font-size: 13px; min-height: 18px; display: flex; gap: 6px; align-items: center; color: var(--text-dim); }
 .status { padding: 1px 7px; border-radius: 9px; white-space: nowrap; }
 .status.off { background: #5b5b5b; color: #ddd; }
 .status.on { background: #2f8f3a; color: #fff; }
 .status.warn { background: #d08a00; color: #fff; }
 #status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.caption { font: 700 10px var(--title-font); letter-spacing: .6px; color: var(--orange); margin-top: 8px; }
+.caption { display: flex; align-items: flex-end; justify-content: space-between; font: 700 12px var(--title-font); letter-spacing: .6px; color: var(--orange); margin-top: 8px; }
+.caption .btn { letter-spacing: 0; } /* Open .syx sits at the right of the PROGRAMS caption (the brand row is too narrow for it) */
 
 .list {
   flex: 1; min-height: 0; overflow-y: auto; background: var(--lcd); border: 1px solid var(--border);
-  font-family: var(--lcd-font); font-size: 18px; outline: none;
+  font-family: var(--lcd-font); font-size: 20px; outline: none;
 }
-.list .empty { font: 13px/1.4 var(--ui-font); color: var(--text-dim); padding: 18px; text-align: left; }
+.list .empty { font: 15px/1.4 var(--ui-font); color: var(--text-dim); padding: 18px; text-align: left; }
 .list .empty b { color: var(--orange-soft); }
-.row { display: flex; gap: 10px; padding: 0 8px; border-bottom: 1px solid #1c2030; cursor: pointer; color: var(--text); line-height: 22px; }
+.row { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid #1c2030; cursor: pointer; color: var(--text); line-height: 22px; }
 .row:hover { background: #1d2234; }
 .row .num { color: #7a8090; width: 22px; flex: none; }
-.row .name { flex: none; width: 9.5ch; white-space: pre; color: var(--lcd-text); }
-.row .wave { flex: 1; min-width: 0; color: var(--text-dim); font: 11px/22px var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .name { flex: none; width: 9.2ch; white-space: pre; color: var(--lcd-text); }
+.row .wave { flex: 0 0 50px; min-width: 0; color: var(--text-dim); font: 12px/22px var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .wave:last-child { flex: 1 1 0; } /* first wave column fits "SupSaw"; the second takes the rest */
 .row.viewed { background: var(--sel); color: #000; }
 .row.viewed .num, .row.viewed .wave { color: #333; }
 .row.viewed .name { color: #000; }
@@ -76,17 +95,17 @@ body {
 .empty { color: var(--text-dim); padding: 24px; text-align: center; }
 
 /* ---------- details ---------- */
-.details { flex: 1; height: 100vh; overflow-y: auto; padding: 12px 14px; background: linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,0) 140px); }
+.details { flex: 1; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px; background: linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,0) 140px); }
 .details > .empty { margin-top: 20vh; }
 .det-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
-.det-num { font: 28px/1 var(--lcd-font); background: var(--lcd); border: 1px solid var(--border); padding: 4px 12px; color: var(--lcd-text); }
-.det-name { font: 700 24px/1.1 var(--title-font); color: var(--text); white-space: pre; letter-spacing: 1px; }
-.det-note { font-size: 12px; color: var(--orange-soft); }
+.det-num { font: 30px/1 var(--lcd-font); background: var(--lcd); border: 1px solid var(--border); padding: 4px 12px; color: var(--lcd-text); }
+.det-name { font: 700 26px/1.1 var(--title-font); color: var(--text); white-space: pre; letter-spacing: 1px; }
+.det-note { font-size: 14px; color: var(--orange-soft); }
 
 /* Sections: orange slanted tab title with a 2px orange line along the top edge (rk100s-simple style). */
 .sect { border: 1px solid var(--border); border-top: 2px solid var(--orange); background: linear-gradient(var(--panel), var(--panel-2)); min-width: 0; }
 .sect-title {
-  display: inline-block; background: var(--orange); color: #1a1d26; font: 700 12px var(--title-font); letter-spacing: .8px;
+  display: inline-block; background: var(--orange); color: #1a1d26; font: 700 14px var(--title-font); letter-spacing: .8px;
   padding: 4px 30px 4px 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
 }
 .sect-body { padding: 8px 10px 10px; }
@@ -94,30 +113,62 @@ body {
 .sect.grid2 .sect-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px 10px; }
 
-/* Window width (CSS px, includes the 300px program list): 1 column, 2 from 900px, 3 from 1200px; columns stay
-   >= ~280px, enough for the sliders. Paddings are kept thin for AUv3 windows (~1000px on the user's iPad). */
-.sect-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 1300px; }
+/* Signal-flow layout. Narrow windows: one column in signal order. From 900px window width (includes the 266px
+   program list; the iPad's window is 1024px): audio path on the left, modulators in their own right column. */
+.sect.grid-mixer .sect-body { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr); gap: 5px 14px; }
+.sect.grid3 .sect-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 14px; }
+.flow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* Sliders don't need to be wide: the panel takes 3/4 of the width (one column) or 215px columns, and the
+   heading and the WRITE bar line up with it. */
+.flow { max-width: 75%; }
 @media (min-width: 900px) {
-  .sect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow { max-width: 709px; } /* 444 + 50 + 215: fills the iPad's 1024px window */
+  /* Audio column (two 215px columns wide) and modulator column (215px), each stacking on its own; 50px between
+     them for the wires. The heading sits at the top of the audio column, so the modulator column starts at the top. */
+  .flow { grid-template-columns: minmax(0, 444px) minmax(0, 215px); column-gap: 50px; align-items: start; }
+  .col-audio > .det-head, .col-audio > .pending { grid-column: 1 / -1; }
+  .col-audio > .det-head { margin-bottom: 2px; } /* + the 26px row gap: room for the LFO line above the oscillators */
+  .col-audio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 14px; align-items: start; }
+  .col-audio > .sect:not(.s-osc1):not(.s-osc2) { grid-column: 1 / -1; }
+  /* Scrolls by itself (max-height set in app.js); the wires follow. */
+  .col-mod { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .col-mod > .sect { flex: none; }
+  .s-global { margin-top: 22px; } /* room for AUDIO OUT under AMP's arrow */
 }
-@media (min-width: 1200px) {
-  .sect-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* One column: both columns merge, in signal order. */
+@media (max-width: 899px) {
+  .col-audio, .col-mod { display: contents; }
+  .s-osc1 { order: 1; } .s-osc2 { order: 2; } .s-lfo2 { order: 3; } .s-mixer { order: 4; } .s-lfo1 { order: 5; }
+  .s-filter { order: 6; } .s-env1 { order: 7; } .s-amp { order: 8; } .s-env2 { order: 9; } .s-global { order: 10; }
 }
+/* Audio sections get blue tabs, modulators red ones, matching the wires; GLOBAL stays orange. */
+.sect.audio { border-top-color: var(--audio); }
+.sect.audio .sect-title { background: var(--audio); }
+.sect.mod { border-top-color: var(--mod); }
+.sect.mod .sect-title { background: var(--mod); }
+.amp-note { font: 700 12px var(--ui-font); letter-spacing: .3px; color: var(--text-dim); }
+.wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.wires polyline { fill: none; stroke-width: 2.5; stroke-linejoin: miter; }
+.wires .w-audio { stroke: var(--audio); }
+.wires .w-mod { stroke: var(--mod); }
+.wires .h-audio { fill: var(--audio); }
+.wires .h-mod { fill: var(--mod); }
+.wires .w-label { font: 700 13px var(--title-font); fill: var(--audio); }
 @media (max-width: 760px) {
   .details { padding: 10px 10px; }
-  .side { width: 260px; }
+  .side { width: 250px; }
 }
 
 .field { min-width: 0; }
-.field .cap { font: 700 9px var(--ui-font); color: var(--text-dim); letter-spacing: .4px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field .cap { font: 700 11px var(--ui-font); color: var(--text-dim); letter-spacing: .4px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .val {
   position: relative; display: block; width: 100%; background: var(--lcd); color: var(--lcd-text); border: 1px solid #444a5e;
-  font: 18px/18px var(--lcd-font); padding: 1px 6px; min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 20px/20px var(--lcd-font); padding: 1px 6px; min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.sect-note { grid-column: 1 / -1; font: 700 10px var(--ui-font); letter-spacing: .3px; color: var(--orange-soft); margin-bottom: 2px; }
+.sect-note { grid-column: 1 / -1; font: 700 12px var(--ui-font); letter-spacing: .3px; color: var(--orange-soft); margin-bottom: 2px; }
 .field.off select.val { color: #5d6376; -webkit-text-fill-color: #5d6376; border-color: #353a4a; }
 /* Checkbox (custom-drawn, like rk100s-simple). The label is a flex row so the tick can't shift the baseline. */
-.field .check { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 22px; cursor: pointer; font: 18px var(--lcd-font); color: var(--lcd-text); }
+.field .check { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 22px; cursor: pointer; font: 20px var(--lcd-font); color: var(--lcd-text); }
 .field .check input {
   -webkit-appearance: none; appearance: none; margin: 0; width: 22px; height: 22px; flex: none; cursor: pointer;
   background: var(--lcd); border: 1px solid #444a5e; border-radius: 0; display: grid; place-content: center;
@@ -150,7 +201,7 @@ body {
    fill up to the value (--pct, set inline and while dragging); the number sits to the right. touch-action: pan-y lets
    a vertical swipe still scroll the page while a sideways drag moves the slider. */
 .srow { display: flex; align-items: center; gap: 8px; }
-.srow .sval { flex: none; width: 3.2ch; text-align: right; font: 18px/22px var(--lcd-font); color: var(--lcd-text); }
+.srow .sval { cursor: pointer; flex: none; width: 3.2ch; text-align: right; font: 20px/22px var(--lcd-font); color: var(--lcd-text); }
 .srow input[type=range] {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 22px; margin: 0; padding: 0;
   background: transparent; cursor: pointer; touch-action: pan-y;
@@ -182,16 +233,18 @@ body {
 .adsr { display: block; width: 100%; height: 46px; margin-bottom: 8px; background: var(--lcd); border: 1px solid #444a5e; }
 .adsr polyline { fill: rgba(255, 142, 12, .15); stroke: var(--orange); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 
-/* RANDOM button (die icon), at the right of the program heading, 50px in from the edge. */
-.det-head .random { margin-left: auto; margin-right: 50px; padding: 5px 8px; line-height: 0; border-color: #8a5200;
+/* RANDOM button (die icon), next to Open .syx above the program list, the same height (28px). */
+.cap-buttons { display: flex; gap: 6px; }
+.cap-buttons .btn { height: 28px; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.cap-buttons .random { padding: 0 8px; border-color: #8a5200;
   color: #1a1d26; -webkit-text-fill-color: #1a1d26; background: linear-gradient(#ffb04a, var(--orange)); }
-.det-head .random svg { display: block; }
-.det-head .random:hover { background: linear-gradient(#ffc070, #ff9d2e); }
-.det-head .random:disabled { opacity: .4; cursor: default; }
+.cap-buttons .random svg { display: block; }
+.cap-buttons .random:hover { background: linear-gradient(#ffc070, #ff9d2e); }
+.cap-buttons .random:disabled { opacity: .4; cursor: default; }
 
 /* Confirmation bar before writing a single-program .syx file into the current program. */
 .pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; padding: 8px 10px;
-  border: 1px solid var(--orange); background: rgba(255, 142, 12, .12); font-size: 12px; line-height: 1.4; }
+  border: 1px solid var(--orange); background: rgba(255, 142, 12, .12); font-size: 14px; line-height: 1.4; }
 .pending > div { flex: 1 1 300px; }
 .pending b { color: var(--orange-soft); }
 .pending .write { color: #1a1d26; -webkit-text-fill-color: #1a1d26; background: linear-gradient(#ffb04a, var(--orange)); border-color: #8a5200; font-weight: 700; }

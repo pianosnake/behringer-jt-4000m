@@ -16,13 +16,17 @@
     edit: null,       // unsaved changes sent to the synth (CC) for program state.current: {key: value}
     mod: 0,           // mod wheel (CC 1, 0-127): a performance control, not stored in programs, so never an edit
   };
-  const midi = { access: null, input: null, output: null, connected: false };
+  const midi = { access: null, input: null, output: null, connected: false, portLabel: null }; // portLabel: the PORT menu's choice
 
   // ------------------------------------------------------------ rendering
   function setStatus(t) { $('status-text').textContent = t; }
   function setConn(text, cls) { const el = $('conn-status'); el.textContent = text; el.className = `status ${cls}`; }
 
   const name = (list, v) => list[v] ?? `? (${v})`;
+  // Program list (narrow): short wave names, and an em dash for Off (and for OSC 2 while OSC 1 is Supersaw: the synth
+  // switches OSC 2 off then, whatever wave is stored).
+  const SHORT_WAVE = { Triangle: 'Tri', Square: 'Sqr', Supersaw: 'SupSaw' };
+  const waveName = (list, v) => (v === 0 ? '—' : SHORT_WAVE[name(list, v)] || name(list, v));
 
   // Fields with a dropdown. Changing one sends its CC to the synth right away (the edit shows * on the synth;
   // save it there with SELECT). Portamento mode has no CC, so it stays read-only.
@@ -57,7 +61,7 @@
     list.innerHTML = state.decoded.map((p, i) => {
       const cls = ['row', i === state.current ? 'cur' : '', i === state.viewed ? 'viewed' : ''].join(' ');
       return `<div class="${cls}" data-i="${i}"><span class="num">${pad2(i + 1)}</span><span class="name">${esc(p.name)}</span>` +
-        `<span class="wave">${esc(name(J.OSC1_WAVES, p.osc1Wave))}</span><span class="wave">${esc(name(J.OSC2_WAVES, p.osc2Wave))}</span></div>`;
+        `<span class="wave">${esc(waveName(J.OSC1_WAVES, p.osc1Wave))}</span><span class="wave">${esc(p.osc1Wave === 5 ? '—' : waveName(J.OSC2_WAVES, p.osc2Wave))}</span></div>`;
     }).join('');
   }
 
@@ -73,7 +77,7 @@
   // showed 30), so send the smallest CC that lands exactly on v.
   const toCC = (v, min, max) => Math.min(127, Math.ceil(((v - min) * 127) / (max - min)));
   // Die icon for the RANDOM button (five pips).
-  const DIE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" ' +
+  const DIE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" ' +
     'fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8" cy="8" r="1.7"/><circle cx="16" cy="8" r="1.7"/>' +
     '<circle cx="12" cy="12" r="1.7"/><circle cx="8" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g></svg>';
   const pct = (v, min, max) => ((v - min) / (max - min)) * 100;
@@ -90,7 +94,7 @@
     const el = $('details');
     const single = state.viewed === 'single';
     const stored = single ? state.single && state.single.decoded : state.decoded[state.viewed];
-    if (!stored) { el.innerHTML = '<div class="empty">Click a program to see its details.</div>'; return; }
+    if (!stored) { el.innerHTML = '<div class="empty">Click a program to see its details.</div>'; $('btn-random').disabled = true; return; }
     const edits = single ? {} : editsFor(state.viewed);
     const p = { ...stored, ...edits, mod: state.mod };
 
@@ -117,10 +121,10 @@
       return `<div class="field slider${key in edits ? ' modified' : ''}${off ? ' off' : ''}"><div class="cap">${esc(caption)}</div>` +
         `<div class="srow"><input type="range" min="${min}" max="${max}" step="1" value="${v}" data-field="${key}" data-cc="${cc}"` +
         ` style="--pct: ${pct(v, min, max)}%"${single || off ? ' disabled' : ''}>` +
-        `<span class="sval">${v}</span></div></div>`;
+        `<span class="sval" title="Double-tap: back to the stored value">${v}</span></div></div>`;
     };
-    const section = (title, body, extra = '') =>
-      `<section class="sect${extra}"><div class="sect-title">${title}</div><div class="sect-body">${body}</div></section>`;
+    const section = (title, body, extra = '', k = '') =>
+      `<section class="sect${extra}${k ? ` s-${k}` : ''}" data-k="${k}"><div class="sect-title">${title}</div><div class="sect-body">${body}</div></section>`;
     const modSlider = () =>
       `<div class="field slider"><div class="cap">MOD</div><div class="srow"><input type="range" min="0" max="127" step="1" ` +
       `value="${state.mod}" data-field="mod" data-cc="1" style="--pct: ${pct(state.mod, 0, 127)}%"><span class="sval">${state.mod}</span></div></div>`;
@@ -133,42 +137,128 @@
     const osc1ModCap = { 3: 'PWM', 5: 'DETUNE', 6: 'FM FEEDBACK' }[p.osc1Wave];
     const osc2Off = p.osc1Wave === 5; // Supersaw
 
+    const oldMod = el.querySelector('.col-mod'), modTop = oldMod ? oldMod.scrollTop : 0; // kept across re-renders
+    $('btn-random').disabled = single;
+    // The heading (and the WRITE bar) sit at the top of the audio column, so the modulator column can use the full height.
     el.innerHTML =
+      `<div class="flow" id="flow"><div class="col-audio">` +
       `<div class="det-head"><div class="det-num">${single ? '--' : pad2(state.viewed + 1)}</div>` +
-      `<div class="det-name">${esc(p.name.trimEnd())}</div>${single ? '<div class="det-note">single dump (not in the list)</div>' : ''}` +
-      `<button id="btn-random" class="btn random"${single ? ' disabled' : ''} title="Random values for this program (sent to the synth; save there with SELECT)" aria-label="Random">${DIE}</button></div>` +
+      `<div class="det-name">${esc(p.name.trimEnd())}</div>${single ? '<div class="det-note">single dump (not in the list)</div>' : ''}</div>` +
       (state.pending && state.pending.i === state.viewed ?
         `<div class="pending"><div>Write <b>"${esc(state.pending.name)}"</b> into program <b>${pad2(state.viewed + 1)} ${esc(stored.name.trim())}</b>? ` +
         `This replaces it on the synth.</div>` +
         `<button id="btn-write" class="btn write">WRITE</button><button id="btn-cancel" class="btn">CANCEL</button></div>` : '') +
-      `<div class="sect-grid">` +
+      // Signal-flow layout (like a synth block diagram): the audio path runs down the left column (OSC 1 + OSC 2 ->
+      // MIXER -> FILTER -> AMP), the modulators stack in their own right column. drawWires() adds the arrows. In narrow
+      // windows both columns merge into one, in signal order (CSS 'order').
       section('OSC 1', editor('WAVE', 'osc1Wave') +
-        slider(osc1ModCap || 'PWM / DETUNE / FM', 'osc1Mod', 113, { off: !osc1ModCap }) +
-        slider('COARSE', 'osc1Coarse') + slider('FINE', 'osc1Fine'), ' grid2') +
-      // MIXER sits between the oscillators: it balances OSC 1 against OSC 2 and ring-modulates them.
-      // The synth switches OSC 2 and ring mod off while OSC 1 plays Supersaw (seen on the synth): locked here too.
-      section('MIXER', slider('OSC BALANCE', 'balance') +
-        (osc2Off ? '<div class="sect-note">Ring mod off while OSC 1 is Supersaw</div>' : '') +
-        checkbox('RING MOD', 'ringOn', { off: osc2Off }) + slider('RING AMOUNT', 'ringAmount', { off: osc2Off || !p.ringOn }), ' grid1') +
-      section('OSC 2', (osc2Off ? '<div class="sect-note">Off while OSC 1 is Supersaw</div>' : '') +
-        editor('WAVE', 'osc2Wave', { off: osc2Off }) +
+        slider(osc1ModCap || 'PWM / DETUNE / FM', 'osc1Mod', { off: !osc1ModCap }) +
+        slider('COARSE', 'osc1Coarse') + slider('FINE', 'osc1Fine'), ' grid1 audio', 'osc1') +
+      section('OSC 2', (osc2Off ? '<div class="sect-note">Off while OSC 1 is Supersaw (ring mod too)</div>' : '') +
+        (osc2Off ? '' : editor('WAVE', 'osc2Wave')) + // no WAVE while OSC 1 is Supersaw: the synth ignores it
         slider('PWM', 'osc2Pwm', { off: osc2Off || p.osc2Wave !== 3 }) +
         slider('COARSE', 'osc2Coarse', { off: osc2Off }) +
-        slider('FINE', 'osc2Fine', { off: osc2Off }), ' grid2') +
+        slider('FINE', 'osc2Fine', { off: osc2Off }), ' grid1 audio', 'osc2') +
+      // MIXER balances OSC 1 against OSC 2 and ring-modulates them. The synth switches OSC 2 and ring mod off while
+      // OSC 1 plays Supersaw (seen on the synth): locked here too.
+      // OSC BALANCE gets the most room (used a lot). The three controls stay on one line: no note row while ring mod is locked (greyed out; OSC 2 carries the note).
+      section('MIXER', slider('OSC BALANCE', 'balance') +
+        checkbox('RING MOD', 'ringOn', { off: osc2Off }) + slider('RING AMOUNT', 'ringAmount', { off: osc2Off || !p.ringOn }), ' grid-mixer audio', 'mixer') +
+      // Cutoff and resonance are also the synth's two front-panel knobs (A / B).
+      section('FILTER', slider('CUTOFF', 'cutoff') + slider('RESONANCE', 'resonance') +
+        slider('ENV AMOUNT', 'envAmount'), ' grid3 audio', 'filter') +
+      section('AMP', '<div class="amp-note">Level follows ENV 2</div>', ' grid1 audio', 'amp') +
       // Portamento mode (byte 45) has no CC, so it isn't shown. MOD isn't part of the program: never yellow or disabled.
-      // Cutoff and resonance are the synth's two front-panel knobs, so they live here with portamento and mod.
-      section('GLOBAL', slider('PORTAMENTO', 'porta') + modSlider() +
-        slider('CUTOFF', 'cutoff') + slider('RESONANCE', 'resonance'), ' grid1') +
-      // Grouped like the synth's menus: its FILTER menu holds the VCF envelope and its amount (VCF AMT).
-      section('FILTER', env('vcf') + slider('ENV AMOUNT', 'envAmount'), ' grid1') +
-      section('AMP', env('vca'), ' grid1') +
+      section('GLOBAL', slider('PORTAMENTO', 'porta') + modSlider(), ' grid3', 'global') +
+      `</div><div class="col-mod">` +
+      // LFO 2 has no destination setting: it moves the oscillators' pitch (heard on OSC 1 with OSC 2 off).
+      section('LFO 2', editor('WAVE', 'lfo2Wave') +
+        slider('SPEED', 'lfo2Speed') + slider('AMOUNT', 'lfo2Amount'), ' grid1 mod', 'lfo2') +
       section('LFO 1', editor('WAVE', 'lfo1Wave') + editor('DESTINATION', 'lfo1Dest') +
-        slider('SPEED', 'lfo1Speed') + slider('AMOUNT', 'lfo1Amount'), ' grid2') +
-      // Same 2-column layout as LFO 1 (LFO 2 has no destination, so that cell stays empty).
-      section('LFO 2', editor('WAVE', 'lfo2Wave') + '<div></div>' +
-        slider('SPEED', 'lfo2Speed') + slider('AMOUNT', 'lfo2Amount'), ' grid2') +
-      `</div>`;
+        slider('SPEED', 'lfo1Speed') + slider('AMOUNT', 'lfo1Amount'), ' grid1 mod', 'lfo1') +
+      // The synth's FILTER menu holds this envelope; ENV AMOUNT (in FILTER) sets how much it moves the cutoff.
+      section('ENV 1', env('vcf'), ' grid1 mod', 'env1') +
+      section('ENV 2', env('vca'), ' grid1 mod', 'env2') +
+      `</div></div>`;
+    const mod = el.querySelector('.col-mod');
+    if (mod) {
+      sizeModColumn();
+      mod.scrollTop = modTop;
+      // The column scrolls by itself: redraw the wires as it moves (once per frame).
+      let queued = false;
+      mod.addEventListener('scroll', () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; if (lastP) drawWires(lastP); });
+      }, { passive: true });
+    }
+    drawWires(p);
   }
+
+  // Arrows between the sections, as in a synth block diagram: blue = audio, red = modulation. Only in the wide
+  // (4-column) layout; drawn from the sections' positions, so it runs after every render and on resize.
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let lastP = null;
+  const wide = () => window.matchMedia('(min-width: 900px)').matches;
+  // Wide layout: the modulator column (LFOs, envelopes) scrolls by itself, from where it starts down to the bottom of
+  // the details panel. Narrow layout: no limit (it's merged into the single column).
+  function sizeModColumn() {
+    const det = $('details'), mod = det.querySelector('.col-mod');
+    if (!mod) return;
+    if (!wide()) { mod.style.maxHeight = ''; return; }
+    const top = mod.getBoundingClientRect().top - det.getBoundingClientRect().top + det.scrollTop;
+    mod.style.maxHeight = `${Math.max(240, det.clientHeight - top - 12)}px`;
+  }
+  function drawWires(p) {
+    lastP = p;
+    const flow = $('flow');
+    if (!flow) return;
+    const old = flow.querySelector('svg.wires');
+    if (old) old.remove();
+    if (!wide()) return;
+    const fr = flow.getBoundingClientRect();
+    const R = (k) => {
+      const r = flow.querySelector(`[data-k="${k}"]`).getBoundingClientRect();
+      return { l: r.left - fr.left, r: r.right - fr.left, t: r.top - fr.top, b: r.bottom - fr.top, cx: (r.left + r.right) / 2 - fr.left, cy: (r.top + r.bottom) / 2 - fr.top };
+    };
+    const [o1, o2, m, f, a, e1, e2, l1, l2] = ['osc1', 'osc2', 'mixer', 'filter', 'amp', 'env1', 'env2', 'lfo1', 'lfo2'].map(R);
+    const svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'wires');
+    svg.setAttribute('width', fr.width); svg.setAttribute('height', fr.height);
+    const head = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">` +
+      `<path class="${cls}" d="M0 0L10 5L0 10z"/></marker>`;
+    let html = `<defs>${head('wa', 'h-audio')}${head('wm', 'h-mod')}</defs>`;
+    const wire = (pts, mod, arrow = true) => {
+      html += `<polyline class="${mod ? 'w-mod' : 'w-audio'}" points="${pts.map((q) => q.map(Math.round).join(',')).join(' ')}"` +
+        `${arrow ? ` marker-end="url(#${mod ? 'wm' : 'wa'})"` : ''}/>`;
+    };
+    // audio: both oscillators down into the mixer, mixer -> filter -> amp -> out
+    wire([[o1.cx, o1.b], [o1.cx, m.t]]); wire([[o2.cx, o2.b], [o2.cx, m.t]]);
+    wire([[m.cx, m.b], [m.cx, f.t]]); wire([[f.cx, f.b], [f.cx, a.t]]);
+    wire([[a.cx, a.b], [a.cx, a.b + 20]]);
+    html += `<text class="w-label" text-anchor="middle" x="${Math.round(a.cx)}" y="${Math.round(a.b + 35)}">AUDIO OUT</text>`;
+    // modulation: the right column stacks on its own, so each wire leaves its section near the top, runs along its own
+    // lane in the gap between the columns and turns into its target. Lanes, left to right: LFOs, ENV 1, ENV 2 (their
+    // vertical runs don't overlap, so they never cross).
+    const x0 = Math.max(o2.r, m.r, f.r, a.r), lane = (k) => x0 + 20 + k * 10, bus = o1.t - 20; // last legs longer than the arrowhead (~15px)
+    // A wire leaves a modulator near its top; when the column has scrolled it out of view, the wire starts at the
+    // column's top or bottom edge instead, so it stays connected.
+    const cr = flow.querySelector('.col-mod').getBoundingClientRect(), cTop = cr.top - fr.top + 8, cBot = cr.bottom - fr.top - 8;
+    const from = (s) => Math.max(cTop, Math.min(cBot, s.t + 14));
+    // One path ending in the drop into OSC 1 (a clean corner), plus a branch down into OSC 2.
+    wire([[l2.l, from(l2)], [lane(0), from(l2)], [lane(0), bus], [o1.cx, bus], [o1.cx, o1.t]], true);
+    wire([[o2.cx, bus], [o2.cx, o2.t]], true);
+    // LFO 1 follows its DESTINATION: the filter (VCF), or the oscillators (OSC), joining LFO 2's line. (On the synth,
+    // OSC reaches OSC 1 only when its wave is PWM / Supersaw / FM; the user preferred the shared line to a separate one.)
+    if (p.lfo1Dest === 0) wire([[l1.l, from(l1)], [lane(0), from(l1)], [lane(0), f.t + 14], [f.r, f.t + 14]], true);
+    else wire([[l1.l, from(l1)], [lane(0), from(l1)], [lane(0), bus]], true, false);
+    wire([[e1.l, from(e1)], [lane(1), from(e1)], [lane(1), f.b - 14], [f.r, f.b - 14]], true);
+    wire([[e2.l, from(e2)], [lane(2), from(e2)], [lane(2), a.cy], [a.r, a.cy]], true);
+    svg.innerHTML = html;
+    flow.insertBefore(svg, flow.firstChild);
+  }
+  window.addEventListener('resize', () => { sizeModColumn(); if (lastP) drawWires(lastP); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { sizeModColumn(); if (lastP) drawWires(lastP); });
 
   function renderAll() { renderList(); renderDetails(); }
 
@@ -360,46 +450,72 @@
     if (m) $('details').querySelector(`svg[data-env="${m[1]}"] polyline`).setAttribute('points', adsrPoints({ ...state.decoded[i], ...state.edit }, m[1]));
   }
 
-  function onMidiMessage(ev) {
-    const d = ev.data;
-    if (d[0] === 0xF0) handleSysex(d, 'MIDI');
-  }
-
-  // The synth's port by name (JT-4000M MICRO), otherwise the first connected port (AUv3 hosts rename ports).
-  function pickPorts() {
-    const pick = (ports) => {
-      const list = Array.from(ports.values()).filter((p) => p.state !== 'disconnected');
-      return list.find((p) => /JT-?4000/i.test(p.name)) || list[0] || null;
-    };
-    return { input: pick(midi.access.inputs), output: pick(midi.access.outputs) };
-  }
-
-  function disconnect() {
-    if (midi.input) midi.input.onmidimessage = null;
-    midi.input = midi.output = null; midi.connected = false;
-    setConn('Not connected', 'off');
-  }
-
-  async function connect(input, output) {
-    midi.connecting = true;
-    try { await Promise.all([input.open(), output ? output.open() : null]); } finally { midi.connecting = false; }
-    midi.input = input; midi.output = output;
-    input.onmidimessage = onMidiMessage;
-    midi.connected = true;
-    setConn(/JT-?4000/i.test(input.name) ? 'JT-4000M' : 'MIDI in', 'on');
-    $('conn-status').title = `In: ${input.name}${output ? ` · Out: ${output.name}` : ''}`;
-    setStatus(state.programs.length ? 'Connected. Send a dump from the synth to refresh' : 'Connected. Send a bulk dump from the synth');
-  }
-
-  function autoConnect() {
-    if (!midi.access || midi.connecting) return;
-    const { input, output } = pickPorts();
-    if (midi.connected) {
-      if (input === midi.input && output === midi.output) return;
-      disconnect();
+  // Incoming MIDI from the chosen input. A dump may arrive in pieces (the iOS Web MIDI Browser app and some hosts split long
+  // SysEx into packets, and a 2058-byte bulk dump is long), so bytes are collected from F0 to F7. Realtime bytes
+  // (F8-FF, e.g. clock) inside a dump are skipped; any other status byte abandons an unfinished one.
+  const rx = new Map(); // port key -> bytes of the SysEx being received
+  function feed(input, d) {
+    const key = input.id || input.name;
+    let buf = rx.get(key);
+    for (let k = 0; k < d.length; k++) {
+      const b = d[k];
+      if (b === 0xF0) { buf = [b]; rx.set(key, buf); continue; }
+      if (!buf || b >= 0xF8) continue;
+      if (b === 0xF7) {
+        buf.push(b); rx.delete(key);
+        const msg = Uint8Array.from(buf); buf = null;
+        handleSysex(msg, 'MIDI');
+        continue;
+      }
+      if (b & 0x80) { rx.delete(key); buf = null; continue; }
+      buf.push(b);
+      if (buf.length % 256 === 0) setStatus(`Receiving from ${input.name}: ${buf.length} bytes…`);
     }
-    if (input) connect(input, output);
-    else { setConn('No MIDI device', 'off'); setStatus('Waiting for a MIDI device…'); }
+  }
+
+  // The ports of a MIDIInputMap / MIDIOutputMap. Walked with next() by hand: the iOS "Web MIDI Browser" app's maps give
+  // an iterator that isn't iterable, so Array.from(map.values()) comes back empty there (no ports found).
+  function portsOf(map) {
+    const out = [];
+    if (!map) return out;
+    const it = map.values();
+    for (let o = it.next(); !o.done; o = it.next()) out.push(o.value);
+    return out;
+  }
+  const live = (map) => portsOf(map).filter((p) => p.state !== 'disconnected');
+  // A name shared by several ports gets a number ("Bluetooth 1", "Bluetooth 2"): the iOS Web MIDI Browser app gives
+  // generic names. An input and an output with the same label are taken to be the same device.
+  const labelOf = (list, p) => { const same = list.filter((q) => q.name === p.name); return same.length > 1 ? `${p.name} ${same.indexOf(p) + 1}` : p.name; };
+  const PORT_KEY = 'jt4000m-port';
+
+  // PORT menu: the synth's input and output are the ports with the chosen label. Default: the saved choice, else a
+  // port named JT-4000, else the first that isn't a network session. Runs at start and whenever ports come or go.
+  function listen() {
+    if (!midi.access) return;
+    const inputs = live(midi.access.inputs), outputs = live(midi.access.outputs);
+    const labels = [];
+    inputs.map((p) => labelOf(inputs, p)).concat(outputs.map((p) => labelOf(outputs, p)))
+      .forEach((l) => { if (labels.indexOf(l) < 0) labels.push(l); });
+    let saved = null;
+    try { saved = localStorage.getItem(PORT_KEY); } catch (e) { /* private mode */ }
+    const has = (l) => l != null && labels.indexOf(l) >= 0;
+    const pick = has(midi.portLabel) ? midi.portLabel : has(saved) ? saved :
+      labels.find((l) => /JT-?4000/i.test(l)) || labels.find((l) => !/session|network/i.test(l)) || labels[0] || null;
+    const changed = pick !== midi.portLabel;
+    midi.portLabel = pick;
+    const inp = inputs.find((p) => labelOf(inputs, p) === pick) || null;
+    const out = outputs.find((p) => labelOf(outputs, p) === pick) || null;
+    inputs.forEach((p) => { p.onmidimessage = p === inp ? (ev) => feed(p, ev.data) : null; });
+    if (inp && inp.open) Promise.resolve(inp.open()).catch(() => {});
+    if (out && out.open) Promise.resolve(out.open()).catch(() => {});
+    midi.input = inp; midi.output = out; midi.connected = !!inp;
+
+    $('port').innerHTML = labels.length ? labels.map((l) => `<option>${esc(l)}</option>`).join('') : '<option value="">(none)</option>';
+    $('port').value = pick || '';
+    if (!labels.length) { setConn('No MIDI device', 'off'); setStatus('Waiting for a MIDI device…'); return; }
+    setConn(inp && out ? 'Connected' : inp ? 'In only' : 'Out only', inp && out ? 'on' : 'warn');
+    if (changed) setStatus(inp ? (state.programs.length ? 'Send a dump from the synth to refresh' : 'Send a bulk dump from the synth') :
+      'This port has no input: dumps from the synth can\'t arrive.');
   }
 
   async function initMidi() {
@@ -407,10 +523,7 @@
     try {
       midi.access = await navigator.requestMIDIAccess({ sysex: true });
     } catch (e) { setStatus(`MIDI access denied (${e.message}). Allow MIDI/SysEx and reload.`); return; }
-    midi.access.onstatechange = () => {
-      if (midi.connected && midi.input.state === 'disconnected') { disconnect(); setStatus('The MIDI device was disconnected.'); }
-      autoConnect();
-    };
+    midi.access.onstatechange = () => listen();
   }
 
   // ------------------------------------------------------------ events
@@ -424,9 +537,27 @@
     const i = Math.max(0, Math.min(state.decoded.length - 1, cur + step));
     view(i); scrollToRow(i);
   };
+  // Double-click / double-tap a slider's number: back to the program's stored value (MOD: back to 0). Detected from two
+  // clicks within 350 ms, since iPad WebKit doesn't fire dblclick with zooming turned off.
+  let lastValTap = { el: null, at: 0 };
+  function resetSlider(el) {
+    if (el.disabled) return;
+    const key = el.dataset.field;
+    if (key === 'mod') { el.value = 0; slide(el); return; }
+    const i = state.viewed;
+    if (typeof i !== 'number' || !state.decoded[i] || !(key in state.decoded[i])) return;
+    el.value = state.decoded[i][key];
+    slide(el);
+  }
   $('details').addEventListener('click', (e) => {
-    if (e.target.closest('#btn-random')) randomize(); // the target may be the SVG
-    else if (e.target.id === 'btn-write') writePending();
+    const sval = e.target.closest('.sval');
+    if (sval) {
+      const el = sval.closest('.srow').querySelector('input[type=range]'), now = performance.now();
+      if (lastValTap.el === el && now - lastValTap.at < 350) { resetSlider(el); lastValTap = { el: null, at: 0 }; }
+      else lastValTap = { el, at: now };
+      return;
+    }
+    if (e.target.id === 'btn-write') writePending();
     else if (e.target.id === 'btn-cancel') { state.pending = null; renderDetails(); }
   });
   // Touch: a native range input on iOS only moves when you grab its thumb. Here a tap anywhere on the slider jumps
@@ -465,10 +596,22 @@
     const v = e.target.type === 'checkbox' ? +e.target.checked : +e.target.value;
     if (key && typeof state.viewed === 'number') setField(state.viewed, key, v);
   };
+  $('port').onchange = (e) => {
+    try { localStorage.setItem(PORT_KEY, e.target.value); } catch (err) { /* private mode */ }
+    midi.portLabel = null; listen(); // re-picks from the saved choice and reports it
+  };
+  $('btn-random').innerHTML = DIE;
+  $('btn-random').onclick = randomize;
   $('file').onchange = (e) => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; };
 
   // ------------------------------------------------------------ boot
+  // No zooming on the iPad: Safari ignores user-scalable=no for pinches, so its gesture events are cancelled, and so is
+  // any move with two fingers down (double-tap zoom is off through touch-action in style.css).
+  document.addEventListener('dragstart', (e) => e.preventDefault()); // no iPadOS drag-and-drop preview (see style.css)
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
   restore();
   renderAll();
-  initMidi().then(autoConnect);
+  initMidi().then(listen);
 })();
