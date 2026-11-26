@@ -1,0 +1,31 @@
+# Publishes the page to GitHub Pages on every push to main that changes it. README and screenshot changes
+# (Markdown, images/) don't republish. Run it by hand from the Actions tab if needed.
+name: Pages
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'images/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      # Only the page itself is published (no README, screenshots or .gitignore).
+      - run: mkdir _site && cp index.html app.js style.css jt4000m.js help.js _site/
+      - uses: actions/upload-pages-artifact@v5
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const J = window.JT4000M;
+  const HELP = window.JT4000M_HELP || {};
   const $ = (id) => document.getElementById(id);
   const pad2 = (n) => String(n).padStart(2, '0');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,6 +15,7 @@
     current: null,    // program selected on the synth: the last one clicked (Program Change) or matched by a single dump
     pending: null,    // single-program file waiting for WRITE: {i, data, name}
     edit: null,       // unsaved changes sent to the synth (CC) for program state.current: {key: value}
+    help: null,       // the section whose help is open in the left column (replaces the program list), or null
     mod: 0,           // mod wheel (CC 1, 0-127): a performance control, not stored in programs, so never an edit
   };
   const midi = { access: null, input: null, output: null, connected: false, portLabel: null }; // portLabel: the PORT menu's choice
@@ -123,8 +125,11 @@
         ` style="--pct: ${pct(v, min, max)}%"${single || off ? ' disabled' : ''}>` +
         `<span class="sval" title="Double-tap: back to the stored value">${v}</span></div></div>`;
     };
+    // Each section has a ? in its top right corner: it opens that section's help in the left column (help.js).
     const section = (title, body, extra = '', k = '') =>
-      `<section class="sect${extra}${k ? ` s-${k}` : ''}" data-k="${k}"><div class="sect-title">${title}</div><div class="sect-body">${body}</div></section>`;
+      `<section class="sect${extra}${k ? ` s-${k}` : ''}" data-k="${k}"><div class="sect-title">${title}</div>` +
+      (k && HELP[k] ? `<button class="sect-help${state.help === k ? ' on' : ''}" type="button" data-help="${k}" aria-label="About ${title}">?</button>` : '') +
+      `<div class="sect-body">${body}</div></section>`;
     const modSlider = () =>
       `<div class="field slider"><div class="cap">MOD</div><div class="srow"><input type="range" min="0" max="127" step="1" ` +
       `value="${state.mod}" data-field="mod" data-cc="1" style="--pct: ${pct(state.mod, 0, 127)}%"><span class="sval">${state.mod}</span></div></div>`;
@@ -549,7 +554,18 @@
     el.value = state.decoded[i][key];
     slide(el);
   }
+  // Help: a section's ? shows its text in the whole left column; the same ? or the close button brings the column back.
+  function showHelp(k) {
+    state.help = k && HELP[k] && state.help !== k ? k : null;
+    const h = state.help && HELP[state.help];
+    $('help').hidden = !h; document.querySelector('.side').classList.toggle('helping', !!h); // help takes the whole column
+    if (h) { $('help-title').textContent = h.title; $('help-body').innerHTML = h.html; $('help-body').scrollTop = 0; }
+    document.querySelectorAll('.sect-help').forEach((b) => b.classList.toggle('on', b.dataset.help === state.help));
+  }
+  $('help-close').onclick = () => showHelp(null);
   $('details').addEventListener('click', (e) => {
+    const helpBtn = e.target.closest('.sect-help');
+    if (helpBtn) { showHelp(helpBtn.dataset.help); return; }
     const sval = e.target.closest('.sval');
     if (sval) {
       const el = sval.closest('.srow').querySelector('input[type=range]'), now = performance.now();
@@ -560,8 +576,8 @@
     if (e.target.id === 'btn-write') writePending();
     else if (e.target.id === 'btn-cancel') { state.pending = null; renderDetails(); }
   });
-  // Touch: a native range input on iOS only moves when you grab its thumb. Here a tap anywhere on the slider jumps
-  // to the finger, and a sideways drag that starts anywhere on it follows the finger. The first few pixels decide:
+  // Touch: a native range input on iOS only moves when you grab its thumb. Here a tap on the slider jumps to the
+  // finger, and a sideways drag that starts anywhere on its field (label included) follows the finger. The first few pixels decide:
   // mostly sideways = slider, mostly up/down = the page scrolls (touch-action: pan-y) and the slider is left alone.
   let touch = null;
   function setFromX(el, x) {
@@ -571,8 +587,13 @@
     if (v !== +el.value) { el.value = v; slide(el); }
   }
   $('details').addEventListener('touchstart', (e) => {
-    const el = e.target.closest && e.target.closest('input[type=range]');
-    touch = el && !el.disabled && e.touches.length === 1 ? { el, x0: e.touches[0].clientX, y0: e.touches[0].clientY, v0: el.value, mode: null } : null;
+    // The whole slider field is the target, label included (fingers are bigger than the 22px track); not its number,
+    // which has its own double-tap. A plain tap only jumps the slider on the track row: a tap on the label may just be
+    // stopping a scroll.
+    const f = e.target.closest && !e.target.closest('.sval') && e.target.closest('.field.slider');
+    const el = f && f.querySelector('input[type=range]');
+    touch = el && !el.disabled && e.touches.length === 1 ? { el, x0: e.touches[0].clientX, y0: e.touches[0].clientY, v0: el.value, mode: null,
+      tapJumps: !!e.target.closest('.srow') } : null;
   }, { passive: true });
   $('details').addEventListener('touchmove', (e) => {
     if (!touch) return;
@@ -585,7 +606,7 @@
     if (touch.mode === 'slide') { e.preventDefault(); setFromX(touch.el, t.clientX); }
   }, { passive: false });
   $('details').addEventListener('touchend', () => {
-    if (touch && !touch.mode) setFromX(touch.el, touch.x0); // a tap: jump to the finger
+    if (touch && !touch.mode && touch.tapJumps) setFromX(touch.el, touch.x0); // a tap on the track row: jump to the finger
     touch = null;
   });
   $('details').addEventListener('touchcancel', () => { touch = null; });

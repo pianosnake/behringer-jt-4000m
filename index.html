@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <!-- Web fonts. Optional: system fonts are used when offline. -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=VT323&display=swap">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
   <aside class="side">
@@ -18,11 +18,13 @@
     <div class="status-line"><span id="conn-status" class="status off">Not connected</span> <span id="status-text"></span></div>
     <div class="caption">PROGRAMS <span class="cap-buttons"><button id="btn-random" class="btn random" type="button" disabled title="Random values for this program (sent to the synth; save there with SELECT)" aria-label="Random"></button><label id="btn-open" class="btn" title="Open a .syx file (bulk or single program dump)">Open .syx<input id="file" type="file" accept=".syx,application/octet-stream"></label></span></div>
     <div class="list" id="list" tabindex="0"></div>
+    <div class="help" id="help" hidden><div class="help-head"><span id="help-title"></span><button id="help-close" class="btn" type="button" aria-label="Close the help">✕</button></div><div class="help-body" id="help-body"></div></div>
   </aside>
 
   <main class="details" id="details"></main>
 
   <script src="jt4000m.js"></script>
-  <script src="app.js?v=25"></script>
+  <script src="help.js?v=3"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

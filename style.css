@@ -160,6 +160,7 @@ body {
 }
 
 .field { min-width: 0; }
+.field.slider { touch-action: pan-y; } /* the whole field grabs the slider (app.js); up/down still scrolls */
 .field .cap { font: 700 11px var(--ui-font); color: var(--text-dim); letter-spacing: .4px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .val {
   position: relative; display: block; width: 100%; background: var(--lcd); color: var(--lcd-text); border: 1px solid #444a5e;
@@ -248,3 +249,24 @@ body {
 .pending > div { flex: 1 1 300px; }
 .pending b { color: var(--orange-soft); }
 .pending .write { color: #1a1d26; -webkit-text-fill-color: #1a1d26; background: linear-gradient(#ffb04a, var(--orange)); border-color: #8a5200; font-weight: 700; }
+
+/* ? in the top right corner of each section, and the help it opens: it takes over the whole left column. */
+.side.helping > :not(#help) { display: none; }
+.sect { position: relative; }
+.sect-help {
+  -webkit-appearance: none; appearance: none; position: absolute; top: 5px; right: 6px; width: 20px; height: 20px; padding: 0; margin: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--panel-2); cursor: pointer;
+  font: 700 12px/18px var(--ui-font); color: var(--text-dim); -webkit-text-fill-color: var(--text-dim); text-align: center;
+}
+.sect-help:hover { border-color: var(--orange-soft); }
+.sect-help.on { background: var(--orange); border-color: var(--orange); color: #1a1d26; -webkit-text-fill-color: #1a1d26; }
+.help { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--lcd); border: 1px solid var(--orange); }
+.help[hidden] { display: none; }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); }
+#help-title { font: 700 14px var(--title-font); color: var(--orange); letter-spacing: .6px; }
+.help-head .btn { padding: 2px 8px; }
+.help-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 12px 12px; font: 14px/1.45 var(--ui-font); color: var(--text); }
+.help-body p { margin: 8px 0; }
+.help-body ul { margin: 6px 0; padding-left: 18px; }
+.help-body li { margin: 4px 0; }
+.help-body b { color: var(--lcd-text); }
