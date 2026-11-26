@@ -78,8 +78,17 @@ body {
   flex: 1; min-height: 0; overflow-y: auto; background: var(--lcd); border: 1px solid var(--border);
   font-family: var(--lcd-font); font-size: 15px; outline: none;
 }
-.list .empty { font: 15px/1.4 var(--ui-font); color: var(--text-dim); padding: 18px; text-align: left; }
+.list .empty { font: 15px/1.4 var(--ui-font); color: var(--text-dim); padding: 12px 10px; text-align: left; }
 .list .empty b { color: var(--orange-soft); }
+/* No programs yet: how to send a dump, as a card that stands out (and wraps, so it's all visible in the narrow column). */
+.load-card { border: 2px solid var(--orange); border-radius: 8px; background: rgba(255, 142, 12, .1); padding: 12px 12px 12px; color: var(--text); }
+.load-title { font: 700 15px/1.2 var(--title-font); color: var(--orange); letter-spacing: .5px; margin-bottom: 8px; }
+.load-card ol { margin: 0; padding-left: 22px; font-size: 16px; line-height: 1.4; }
+.load-card li { margin-bottom: 8px; overflow-wrap: break-word; }
+.load-card li::marker { color: var(--orange); font-weight: 700; }
+.load-card b { color: var(--lcd-text); }
+.load-after { font-size: 14px; color: var(--text-dim); }
+.load-alt { margin-top: 12px; font-size: 14px; }
 .row { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid #1c2030; cursor: pointer; color: var(--text); line-height: 22px; }
 .row:hover { background: #1d2234; }
 .row .num { color: #7a8090; width: 2.2ch; flex: none; }

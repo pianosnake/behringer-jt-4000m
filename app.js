@@ -52,12 +52,24 @@
     lfo1Speed: { cc: 72 }, lfo1Amount: { cc: 70 }, lfo2Speed: { cc: 73 }, lfo2Amount: { cc: 28 },
   };
   const editsFor = (i) => (state.edit && i === state.current ? state.edit : {});
+  // Shown, read-only, until the synth's programs are loaded, so the panel isn't empty on a first visit: a saw + square
+  // bass-lead with a filter sweep, slow LFO 1 on the filter, light vibrato from LFO 2. Made up, not a factory program.
+  const SAMPLE = {
+    name: 'SAMPLE   ', osc1Wave: 4, osc2Wave: 3, osc1Mod: 0, osc2Pwm: 40, osc1Coarse: 12, osc1Fine: 50, osc2Coarse: 0, osc2Fine: 56,
+    balance: 24, cutoff: 46, resonance: 58, envAmount: 62, vcfA: 2, vcfD: 48, vcfS: 30, vcfR: 34,
+    vcaA: 0, vcaD: 40, vcaS: 80, vcaR: 30, ringOn: 0, ringAmount: 0, portaMode: 0, porta: 12,
+    lfo1Wave: 0, lfo2Wave: 0, lfo1Speed: 20, lfo1Amount: 18, lfo2Speed: 64, lfo2Amount: 6, lfo1Dest: 0,
+  };
 
   function renderList() {
     const list = $('list');
     if (!state.decoded.length) {
-      list.innerHTML = '<div class="empty">No programs yet.<br><br>On the synth: <b>SETTINGS</b> → <b>PROG BULK SYX SEND</b>, ' +
-        'press SELECT.<br><br>Or open a .syx file.</div>';
+      // The first thing a new visitor needs: how to get the programs in (the synth can't be asked for a dump).
+      list.innerHTML = '<div class="empty"><div class="load-card"><div class="load-title">LOAD YOUR PROGRAMS</div><ol>' +
+        '<li>Pick the synth in <b>PORT</b> above.</li>' +
+        '<li>On the synth: <b>SETTINGS</b> → <b>PROG BULK SYX SEND</b>, then press <b>SELECT</b>.</li></ol>' +
+        '<div class="load-after">The 32 programs show up here.</div></div>' +
+        '<div class="load-alt">Or open a .syx file with <b>Open .syx</b>.</div></div>';
       return;
     }
     list.innerHTML = state.decoded.map((p, i) => {
@@ -94,8 +106,9 @@
 
   function renderDetails() {
     const el = $('details');
-    const single = state.viewed === 'single';
-    const stored = single ? state.single && state.single.decoded : state.decoded[state.viewed];
+    const sample = !state.decoded.length && state.viewed == null;
+    const single = sample || state.viewed === 'single';   // both read-only, not in the list
+    const stored = sample ? SAMPLE : single ? state.single && state.single.decoded : state.decoded[state.viewed];
     if (!stored) { el.innerHTML = '<div class="empty">Click a program to see its details.</div>'; $('btn-random').disabled = true; return; }
     const edits = single ? {} : editsFor(state.viewed);
     const p = { ...stored, ...edits, mod: state.mod };
@@ -148,7 +161,7 @@
     el.innerHTML =
       `<div class="flow" id="flow"><div class="col-audio">` +
       `<div class="det-head"><div class="det-num">${single ? '--' : pad2(state.viewed + 1)}</div>` +
-      `<div class="det-name">${esc(p.name.trimEnd())}</div>${single ? '<div class="det-note">single dump (not in the list)</div>' : ''}</div>` +
+      `<div class="det-name">${esc(p.name.trimEnd())}</div>${sample ? '<div class="det-note">A sample program. Send a dump from the synth to load yours (steps on the left).</div>' : single ? '<div class="det-note">single dump (not in the list)</div>' : ''}</div>` +
       (state.pending && state.pending.i === state.viewed ?
         `<div class="pending"><div>Write <b>"${esc(state.pending.name)}"</b> into program <b>${pad2(state.viewed + 1)} ${esc(stored.name.trim())}</b>? ` +
         `This replaces it on the synth.</div>` +
