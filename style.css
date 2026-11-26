@@ -16,9 +16,9 @@
   --lcd-text: #ffd08a;
   --audio: #3d9bff;
   --mod: #ff4b4b;
-  --title-font: "Orbitron", "Arial Black", Helvetica, sans-serif;
-  --lcd-font: "VT323", "Menlo", "Consolas", monospace;
-  --ui-font: Helvetica, Arial, sans-serif;
+  --title-font: "Arial Black", "Helvetica Neue", Helvetica, sans-serif;   /* system fonts only, like gokeys and the arranger */
+  --lcd-font: "Menlo", "Consolas", monospace;   /* sizes below are for Menlo (about 1.3x wider than the old VT323) */
+  --ui-font: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 /* No iPadOS drag-and-drop: a long press then a move (a slow slider drag) lifted a preview of what was under the finger. */
@@ -62,7 +62,7 @@ body {
   -webkit-appearance: none; appearance: none; border-radius: 0; margin: 0; cursor: pointer; flex: 1; min-width: 0;
   background: var(--lcd) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23ff8e0c'/%3E%3C/svg%3E") no-repeat right 7px center;
   color: var(--lcd-text); -webkit-text-fill-color: var(--lcd-text); border: 1px solid var(--border);
-  font: 18px/22px var(--lcd-font); padding: 1px 22px 1px 6px;
+  font: 14px/22px var(--lcd-font); padding: 1px 22px 1px 6px;
 }
 .status-line { font-size: 13px; min-height: 18px; display: flex; gap: 6px; align-items: center; color: var(--text-dim); }
 .status { padding: 1px 7px; border-radius: 9px; white-space: nowrap; }
@@ -76,13 +76,13 @@ body {
 
 .list {
   flex: 1; min-height: 0; overflow-y: auto; background: var(--lcd); border: 1px solid var(--border);
-  font-family: var(--lcd-font); font-size: 20px; outline: none;
+  font-family: var(--lcd-font); font-size: 15px; outline: none;
 }
 .list .empty { font: 15px/1.4 var(--ui-font); color: var(--text-dim); padding: 18px; text-align: left; }
 .list .empty b { color: var(--orange-soft); }
 .row { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid #1c2030; cursor: pointer; color: var(--text); line-height: 22px; }
 .row:hover { background: #1d2234; }
-.row .num { color: #7a8090; width: 22px; flex: none; }
+.row .num { color: #7a8090; width: 2.2ch; flex: none; }
 .row .name { flex: none; width: 9.2ch; white-space: pre; color: var(--lcd-text); }
 .row .wave { flex: 0 0 50px; min-width: 0; color: var(--text-dim); font: 12px/22px var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .wave:last-child { flex: 1 1 0; } /* first wave column fits "SupSaw"; the second takes the rest */
@@ -98,7 +98,7 @@ body {
 .details { flex: 1; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px; background: linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,0) 140px); }
 .details > .empty { margin-top: 20vh; }
 .det-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
-.det-num { font: 30px/1 var(--lcd-font); background: var(--lcd); border: 1px solid var(--border); padding: 4px 12px; color: var(--lcd-text); }
+.det-num { font: 24px/1 var(--lcd-font); background: var(--lcd); border: 1px solid var(--border); padding: 4px 12px; color: var(--lcd-text); }
 .det-name { font: 700 26px/1.1 var(--title-font); color: var(--text); white-space: pre; letter-spacing: 1px; }
 .det-note { font-size: 14px; color: var(--orange-soft); }
 
@@ -164,12 +164,12 @@ body {
 .field .cap { font: 700 11px var(--ui-font); color: var(--text-dim); letter-spacing: .4px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .val {
   position: relative; display: block; width: 100%; background: var(--lcd); color: var(--lcd-text); border: 1px solid #444a5e;
-  font: 20px/20px var(--lcd-font); padding: 1px 6px; min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 15px/20px var(--lcd-font); padding: 1px 6px; min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sect-note { grid-column: 1 / -1; font: 700 12px var(--ui-font); letter-spacing: .3px; color: var(--orange-soft); margin-bottom: 2px; }
 .field.off select.val { color: #5d6376; -webkit-text-fill-color: #5d6376; border-color: #353a4a; }
 /* Checkbox (custom-drawn, like rk100s-simple). The label is a flex row so the tick can't shift the baseline. */
-.field .check { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 22px; cursor: pointer; font: 20px var(--lcd-font); color: var(--lcd-text); }
+.field .check { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 22px; cursor: pointer; font: 15px var(--lcd-font); color: var(--lcd-text); }
 .field .check input {
   -webkit-appearance: none; appearance: none; margin: 0; width: 22px; height: 22px; flex: none; cursor: pointer;
   background: var(--lcd); border: 1px solid #444a5e; border-radius: 0; display: grid; place-content: center;
@@ -202,7 +202,7 @@ body {
    fill up to the value (--pct, set inline and while dragging); the number sits to the right. touch-action: pan-y lets
    a vertical swipe still scroll the page while a sideways drag moves the slider. */
 .srow { display: flex; align-items: center; gap: 8px; }
-.srow .sval { cursor: pointer; flex: none; width: 3.2ch; text-align: right; font: 20px/22px var(--lcd-font); color: var(--lcd-text); }
+.srow .sval { cursor: pointer; flex: none; width: 3.2ch; text-align: right; font: 15px/22px var(--lcd-font); color: var(--lcd-text); }
 .srow input[type=range] {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 22px; margin: 0; padding: 0;
   background: transparent; cursor: pointer; touch-action: pan-y;
